@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Photo Album App</title>
+    <style>
+      body {
+        font-family: Arial, sans-serif;
+        margin: 0;
+        background: #f4f7fb;
+        color: #1f2937;
+      }
+      .container {
+        max-width: 900px;
+        margin: 40px auto;
+        padding: 24px;
+        background: white;
+        border-radius: 12px;
+        box-shadow: 0 10px 25px rgba(0,0,0,0.08);
+      }
+      h1, h2 { margin-top: 0; }
+      .auth-card, .dashboard { margin-bottom: 20px; }
+      form { display: grid; gap: 10px; margin-bottom: 16px; }
+      input, button { padding: 10px; font-size: 1rem; }
+      button { background: #2563eb; color: white; border: none; border-radius: 6px; cursor: pointer; }
+      .message { margin-top: 10px; font-weight: 600; }
+      .hidden { display: none; }
+      .gallery { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; margin-top: 16px; }
+      .gallery-item { border: 1px solid #e5e7eb; border-radius: 8px; padding: 8px; }
+      .gallery-item img { width: 100%; height: 140px; object-fit: cover; border-radius: 6px; }
+    </style>
+  </head>
+  <body>
+    <div class="container">
+      <h1>Photo Album App</h1>
+      <p>This starter app now supports secure login, photo uploads, and a gallery view.</p>
+
+      <div id="auth-section" class="auth-card">
+        <h2>Register</h2>
+        <form id="register-form">
+          <input type="text" id="register-username" placeholder="Username" required />
+          <input type="password" id="register-password" placeholder="Password" required />
+          <button type="submit">Register</button>
+        </form>
+
+        <h2>Login</h2>
+        <form id="login-form">
+          <input type="text" id="login-username" placeholder="Username" required />
+          <input type="password" id="login-password" placeholder="Password" required />
+          <button type="submit">Login</button>
+        </form>
+      </div>
+
+      <div id="dashboard" class="dashboard hidden">
+        <h2 id="welcome-message">Welcome</h2>
+        <button id="logout-button" type="button">Logout</button>
+
+        <h2>Upload a Photo</h2>
+        <form id="upload-form" enctype="multipart/form-data">
+          <input type="file" id="photo" name="photo" accept="image/*" required />
+          <button type="submit">Upload</button>
+        </form>
+      </div>
+
+      <div id="message" class="message"></div>
+
+      <h2>Gallery</h2>
+      <div id="gallery" class="gallery"></div>
+    </div>
+
+    <script>
+      const authSection = document.getElementById('auth-section');
+      const dashboard = document.getElementById('dashboard');
+      const welcomeMessage = document.getElementById('welcome-message');
+      const messageBox = document.getElementById('message');
+
+      async function sendJson(url, data) {
+        const response = await fetch(url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(data)
+        });
+        return response.json();
+      }
+
+      function showMessage(text) {
+        messageBox.textContent = text;
+      }
+
+      function updateAuthUI(authenticated, user) {
+        if (authenticated && user) {
+          authSection.classList.add('hidden');
+          dashboard.classList.remove('hidden');
+          welcomeMessage.textContent = `Welcome, ${user.username}`;
+        } else {
+          authSection.classList.remove('hidden');
+          dashboard.classList.add('hidden');
+        }
+      }
+
+      async function checkAuthStatus() {
+        const response = await fetch('/auth/status');
+        const data = await response.json();
+        updateAuthUI(data.authenticated, data.user);
+        if (data.authenticated) {
+          loadPhotos();
+        }
+      }
+
+      async function loadPhotos() {
+        const response = await fetch('/photos');
+        const data = await response.json();
+        const gallery = document.getElementById('gallery');
+        gallery.innerHTML = '';
+
+        if (!data.photos || data.photos.length === 0) {
+          gallery.innerHTML = '<p>No photos uploaded yet.</p>';
+          return;
+        }
+
+        data.photos.forEach((photo) => {
+          const card = document.createElement('div');
+          card.className = 'gallery-item';
+          card.innerHTML = `
+            <img src="${photo.path}" alt="${photo.originalname}" />
+            <p>${photo.originalname}</p>
+          `;
+          gallery.appendChild(card);
+        });
+      }
+
+      document.getElementById('register-form').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const username = document.getElementById('register-username').value;
+        const password = document.getElementById('register-password').value;
+        const result = await sendJson('/register', { username, password });
+        showMessage(result.message);
+        if (result.user) {
+          updateAuthUI(true, result.user);
+          loadPhotos();
+        }
+      });
+
+      document.getElementById('login-form').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const username = document.getElementById('login-username').value;
+        const password = document.getElementById('login-password').value;
+        const result = await sendJson('/login', { username, password });
+        showMessage(result.message);
+        if (result.user) {
+          updateAuthUI(true, result.user);
+          loadPhotos();
+        }
+      });
+
+      document.getElementById('logout-button').addEventListener('click', async () => {
+        const result = await sendJson('/logout', {});
+        showMessage(result.message);
+        updateAuthUI(false, null);
+      });
+
+      document.getElementById('upload-form').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const formData = new FormData();
+        const fileInput = document.getElementById('photo');
+        formData.append('photo', fileInput.files[0]);
+
+        const response = await fetch('/upload', {
+          method: 'POST',
+          body: formData
+        });
+
+        const result = await response.json();
+        showMessage(result.message);
+        fileInput.value = '';
+        if (response.ok) {
+          loadPhotos();
+        }
+      });
+
+      checkAuthStatus();
+    </script>
+  </body>
+</html>

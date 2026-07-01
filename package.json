@@ -1,0 +1,16 @@
+{
+  "name": "photo-album-app",
+  "version": "1.0.0",
+  "description": "A simple photo album web application starter",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "bcryptjs": "^2.4.3",
+    "express": "^4.21.2",
+    "express-session": "^1.4.0",
+    "multer": "^1.4.1",
+    "sqlite3": "^5.1.7"
+  }
+}
